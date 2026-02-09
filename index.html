@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ERP RT 04 - Cloud System</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+    <style>
+        :root { --p: #0984e3; --s: #6c5ce7; --acc: #00b894; --err: #d63031; --dark: #2d3436; --bg: #f1f2f6; }
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; background: var(--bg); padding-bottom: 80px; }
+        
+        /* Layout */
+        header { background: linear-gradient(135deg, var(--p), var(--s)); color: white; padding: 20px; text-align: center; border-bottom-left-radius: 25px; border-bottom-right-radius: 25px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .container { padding: 15px; max-width: 800px; margin: auto; }
+        .card { background: white; border-radius: 15px; padding: 20px; margin-bottom: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); position: relative; }
+        h2 { font-size: 1.1rem; margin-top: 0; border-left: 5px solid var(--p); padding-left: 10px; display: flex; justify-content: space-between; align-items: center; }
+
+        /* Form */
+        .form-group { margin-bottom: 12px; }
+        label { display: block; font-size: 0.8rem; font-weight: bold; margin-bottom: 5px; color: #636e72; }
+        input, select, textarea { width: 100%; padding: 12px; border: 1px solid #dfe6e9; border-radius: 10px; font-size: 16px; box-sizing: border-box; }
+
+        /* Button */
+        .btn { padding: 12px; border: none; border-radius: 10px; color: white; font-weight: bold; cursor: pointer; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 5px; }
+        .btn-p { background: var(--p); }
+        .btn-s { background: var(--acc); }
+        .btn-e { background: #2d3436; width: auto; font-size: 0.8rem; padding: 8px 12px; }
+        .btn-edit { background: #f39c12; width: auto; padding: 5px 10px; font-size: 0.7rem; }
+        .btn-del { background: var(--err); width: auto; padding: 5px 10px; font-size: 0.7rem; }
+
+        /* Status & Table */
+        .badge { padding: 5px 10px; border-radius: 20px; font-size: 0.7rem; font-weight: bold; color: white; }
+        .lunas { background: var(--acc); }
+        .belum { background: var(--err); }
+        .table-box { overflow-x: auto; margin-top: 10px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
+
+        /* Bottom Nav */
+        .nav { position: fixed; bottom: 0; width: 100%; background: white; display: flex; padding: 10px 0; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); z-index: 1000; }
+        .nav-item { flex: 1; border: none; background: none; color: #b2bec3; font-size: 9px; cursor: pointer; text-align: center; }
+        .nav-item i { display: block; font-size: 20px; margin-bottom: 3px; }
+        .nav-item.active { color: var(--p); font-weight: bold; }
+
+        section { display: none; }
+        section.active { display: block; animation: fadeInUp 0.4s; }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; } }
+
+        #loader { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.8); display: none; justify-content: center; align-items: center; z-index: 9999; flex-direction: column; }
+    </style>
+</head>
+<body>
+
+<div id="loader"><i class="fas fa-spinner fa-spin fa-3x" style="color: var(--p);"></i><p>Sinkronisasi Cloud...</p></div>
+
+<header>
+    <h1 style="margin:0; font-size: 1.3rem;">RT 04 DIGITAL ERP</h1>
+    <div id="headerBulan" style="font-size: 0.8rem; margin-top: 5px;"></div>
+</header>
+
+<div class="container">
+    
+    <section id="sec-dash" class="active">
+        <div class="card">
+            <h2>Statistik Warga & IPL</h2>
+            <div style="height: 220px;"><canvas id="chartPie"></canvas></div>
+        </div>
+        <div class="card">
+            <h2>Arus Keuangan</h2>
+            <div style="height: 220px;"><canvas id="chartBar"></canvas></div>
+        </div>
+    </section>
+
+    <section id="sec-warga">
+        <div class="card">
+            <h2 id="wTitle">Input Data Warga</h2>
+            <input type="hidden" id="editWId">
+            <div class="form-group"><label>Nama Lengkap</label><input type="text" id="wNama"></div>
+            <div class="form-group"><label>Alamat (Blok/No)</label><input type="text" id="wAlamat"></div>
+            <div class="form-group"><label>Status</label><select id="wStatus"><option>Pemilik</option><option>Kontrak</option></select></div>
+            <div class="form-group"><label>No Telpon (WA)</label><input type="number" id="wTelp" placeholder="62812xxx"></div>
+            <button class="btn btn-p" onclick="saveWarga()">Simpan Warga</button>
+            <button class="btn btn-del" id="btnCancel" style="display:none; width:100%; margin-top:5px;" onclick="resetWargaForm()">Batal Edit</button>
+            <div style="margin-top:15px; border-top:1px dashed #ccc; padding-top:10px;">
+                <label>Impor Excel Warga</label><input type="file" accept=".xlsx" onchange="importWarga(this)">
+            </div>
+        </div>
+        <div class="card table-box">
+            <table id="tWarga">
+                <thead><tr><th>Nama</th><th>Rumah</th><th>Aksi</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section id="sec-cek">
+        <div class="card">
+            <h2>Status IPL: <input type="month" id="cekBulan" onchange="renderAll()" style="width: auto;"></h2>
+            <div class="table-box">
+                <table id="tCek">
+                    <thead><tr><th>Nama</th><th>Rumah</th><th>Status</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <section id="sec-ipl">
+        <div class="card">
+            <h2>Input Bayar IPL</h2>
+            <div class="form-group"><label>Pilih Warga</label><select id="iplWarga"></select></div>
+            <div class="form-group"><label>Biaya (Rp)</label><input type="number" id="iplBiaya" value="150000"></div>
+            <div class="form-group"><label>Untuk Bulan</label><input type="month" id="iplBulan"></div>
+            <div class="form-group"><label>Keterangan</label><input type="text" id="iplKet" placeholder="Lunas"></div>
+            <button class="btn btn-s" onclick="saveIPL()">Proses Bayar</button>
+        </div>
+        <div class="card table-box">
+            <div style="display: flex; gap: 5px; margin-bottom: 10px;">
+                <button class="btn btn-e" onclick="exportExcel('pembayaran')">Excel</button>
+                <button class="btn btn-e" onclick="exportPDF('pembayaran')">PDF</button>
+            </div>
+            <table id="tIPL">
+                <thead><tr><th>Nama</th><th>Bulan</th><th>Rp</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section id="sec-kas">
+        <div class="card">
+            <h2>Pengeluaran Kas</h2>
+            <div class="form-group"><label>Kategori</label><select id="kJenis"><option>Lampu Jalan</option><option>CCTV</option><option>Token</option><option>Lainnya</option></select></div>
+            <div class="form-group"><label>Nominal (Rp)</label><input type="number" id="kRp"></div>
+            <div class="form-group"><label>Keterangan</label><textarea id="kKet"></textarea></div>
+            <button class="btn btn-del" style="width:100%" onclick="saveKas()">Catat Keluar</button>
+        </div>
+        <div class="card">
+            <h2>Komplain Warga</h2>
+            <div class="form-group"><label>Nama</label><input type="text" id="cNama"></div>
+            <div class="form-group"><label>Keterangan</label><textarea id="cKet"></textarea></div>
+            <button class="btn btn-p" onclick="saveKomplain()">Kirim Laporan</button>
+        </div>
+    </section>
+
+</div>
+
+<nav class="nav">
+    <button class="nav-item active" onclick="nav(this, 'sec-dash')"><i class="fas fa-home"></i>Dash</button>
+    <button class="nav-item" onclick="nav(this, 'sec-warga')"><i class="fas fa-users"></i>Warga</button>
+    <button class="nav-item" onclick="nav(this, 'sec-cek')"><i class="fas fa-search-dollar"></i>Cek</button>
+    <button class="nav-item" onclick="nav(this, 'sec-ipl')"><i class="fas fa-wallet"></i>IPL</button>
+    <button class="nav-item" onclick="nav(this, 'sec-kas')"><i class="fas fa-tools"></i>Kas</button>
+</nav>
+
+<script>
+    // --- CONFIG ---
+    const CONFIG = {
+        BIN_ID: '698a618e43b1c97be972975b', // GANTI DENGAN BIN ID ANDA
+        KEY: '$2a$10$cTSC16Mb5YGQgZIsuhGCOOeRbQx/P7HgIKFmnX7rng42.j7YZQYeq' // GANTI DENGAN MASTER KEY ANDA
+    };
+
+    let db = { warga: [], pembayaran: [], kas: [], komplain: [] };
+    let myCharts = {};
+
+    // --- CLOUD ENGINE ---
+    async function sync(action = 'get') {
+        toggleLoader(true);
+        try {
+            const url = `https://api.jsonbin.io/v3/b/${CONFIG.BIN_ID}${action==='get' ? '/latest' : ''}`;
+            const res = await fetch(url, {
+                method: action === 'get' ? 'GET' : 'PUT',
+                headers: { 'X-Master-Key': CONFIG.KEY, 'Content-Type': 'application/json' },
+                body: action === 'put' ? JSON.stringify(db) : null
+            });
+            const r = await res.json();
+            if(action === 'get') db = r.record;
+            renderAll();
+        } catch (e) { alert("Koneksi Gagal!"); }
+        toggleLoader(false);
+    }
+
+    // --- LOGIC WARGA ---
+    function saveWarga() {
+        const id = document.getElementById('editWId').value;
+        const entry = {
+            id: id ? parseInt(id) : Date.now(),
+            nama: v('wNama'), alamat: v('wAlamat'), status: v('wStatus'), telp: v('wTelp')
+        };
+        if(id) {
+            const idx = db.warga.findIndex(x => x.id == id);
+            db.warga[idx] = entry;
+        } else {
+            db.warga.push(entry);
+        }
+        sync('put');
+        resetWargaForm();
+    }
+
+    function editWarga(id) {
+        const w = db.warga.find(x => x.id == id);
+        document.getElementById('wTitle').innerText = "Edit Warga";
+        document.getElementById('editWId').value = w.id;
+        document.getElementById('wNama').value = w.nama;
+        document.getElementById('wAlamat').value = w.alamat;
+        document.getElementById('wStatus').value = w.status;
+        document.getElementById('wTelp').value = w.telp;
+        document.getElementById('btnCancel').style.display = 'block';
+    }
+
+    function resetWargaForm() {
+        document.getElementById('wTitle').innerText = "Input Data Warga";
+        document.getElementById('editWId').value = "";
+        document.querySelectorAll('#sec-warga input').forEach(i => i.value = "");
+        document.getElementById('btnCancel').style.display = 'none';
+    }
+
+    // --- TRANSAKSI ---
+    function saveIPL() {
+        db.pembayaran.push({ id: Date.now(), nama: v('iplWarga'), biaya: v('iplBiaya'), bulan: v('iplBulan'), ket: v('iplKet') });
+        sync('put');
+    }
+
+    function saveKas() {
+        db.kas.push({ id: Date.now(), jenis: v('kJenis'), nominal: v('kRp'), ket: v('kKet') });
+        sync('put');
+    }
+
+    function saveKomplain() {
+        db.komplain.push({ id: Date.now(), nama: v('cNama'), ket: v('cKet') });
+        sync('put');
+    }
+
+    // --- UI RENDER ---
+    function renderAll() {
+        const fMonth = document.getElementById('cekBulan').value;
+        
+        // Render Warga & Select
+        document.getElementById('iplWarga').innerHTML = db.warga.map(w => `<option value="${w.nama}">${w.nama}</option>`).join('');
+        document.querySelector('#tWarga tbody').innerHTML = db.warga.map(w => `<tr><td>${w.nama}</td><td>${w.alamat}</td><td><i class="fas fa-edit text-warning" onclick="editWarga(${w.id})"></i> <i class="fas fa-trash text-danger" onclick="del('warga',${w.id})"></i></td></tr>`).join('');
+
+        // Render Cek Pembayaran
+        const paidNames = db.pembayaran.filter(p => p.bulan === fMonth).map(p => p.nama);
+        document.querySelector('#tCek tbody').innerHTML = db.warga.map(w => {
+            const isLunas = paidNames.includes(w.nama);
+            return `<tr><td>${w.nama}</td><td>${w.alamat}</td><td><span class="badge ${isLunas?'lunas':'belum'}">${isLunas?'LUNAS':'BELUM'}</span></td></tr>`;
+        }).join('');
+
+        // Render Tables
+        document.querySelector('#tIPL tbody').innerHTML = db.pembayaran.slice(-5).map(p => `<tr><td>${p.nama}</td><td>${p.bulan}</td><td>${Number(p.biaya).toLocaleString()}</td></tr>`).join('');
+        
+        updateCharts(fMonth);
+    }
+
+    // --- DASHBOARD ---
+    function updateCharts(fMonth) {
+        const ctxP = document.getElementById('chartPie').getContext('2d');
+        const ctxB = document.getElementById('chartBar').getContext('2d');
+        if(myCharts.p) myCharts.p.destroy(); if(myCharts.b) myCharts.b.destroy();
+
+        const lunas = db.pembayaran.filter(p => p.bulan === fMonth).length;
+        myCharts.p = new Chart(ctxP, {
+            type: 'pie',
+            data: { labels: ['Lunas', 'Belum'], datasets: [{ data: [lunas, db.warga.length - lunas], backgroundColor: ['#00b894', '#d63031'] }] },
+            options: { maintainAspectRatio: false }
+        });
+
+        const totalIn = db.pembayaran.reduce((a, b) => a + Number(b.biaya), 0);
+        const totalOut = db.kas.reduce((a, b) => a + Number(b.nominal), 0);
+        myCharts.b = new Chart(ctxB, {
+            type: 'bar',
+            data: { labels: ['IPL', 'KAS'], datasets: [{ label: 'Saldo', data: [totalIn, totalOut], backgroundColor: ['#0984e3', '#e74c3c'] }] },
+            options: { maintainAspectRatio: false }
+        });
+    }
+
+    // --- TOOLS ---
+    function importWarga(input) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const data = new Uint8Array(e.target.result);
+            const wb = XLSX.read(data, {type: 'array'});
+            const json = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+            db.warga = [...db.warga, ...json.map(x => ({ id: Date.now()+Math.random(), nama: x.Nama, alamat: x.Alamat, status: x.Status, telp: x.WA }))];
+            sync('put');
+        };
+        reader.readAsArrayBuffer(input.files[0]);
+    }
+
+    function exportExcel(type) {
+        const ws = XLSX.utils.json_to_sheet(db[type]);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Laporan");
+        XLSX.writeFile(wb, `Laporan_RT04_${type}.xlsx`);
+    }
+
+    function exportPDF(type) {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        doc.text(`LAPORAN ${type.toUpperCase()} RT 04`, 14, 15);
+        const rows = db[type].map(x => [x.nama, x.bulan || x.jenis, x.biaya || x.nominal]);
+        doc.autoTable({ head: [['Nama/Jenis', 'Periode', 'Nominal']], body: rows, startY: 20 });
+        doc.save(`Laporan_${type}.pdf`);
+    }
+
+    function del(type, id) { if(confirm("Hapus?")) { db[type] = db[type].filter(x => x.id !== id); sync('put'); } }
+    function nav(el, id) {
+        document.querySelectorAll('section').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        el.classList.add('active');
+    }
+    const v = (id) => document.getElementById(id).value;
+    const toggleLoader = (s) => document.getElementById('loader').style.display = s ? 'flex' : 'none';
+
+    window.onload = () => {
+        const now = new Date();
+        document.getElementById('cekBulan').value = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+        document.getElementById('headerBulan').innerText = now.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+        sync('get');
+    };
+</script>
+</body>
+</html>
